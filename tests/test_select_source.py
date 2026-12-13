@@ -26,7 +26,7 @@ from custom_components.better_media_player_intents.const import (
 from custom_components.better_media_player_intents.intent import match_source
 
 TV_SOURCES = ["TV", "HDMI 1", "HDMI 2", "PlayStation 5", "Apple TV", "Netflix", "Medium"]
-AVR_SOURCES = ["Tuner", "CD", "Bluetooth", "HDMI 1", "Phono"]
+AVR_SOURCES = ["Tuner", "CD", "Bluetooth", "HDMI 1", "Phono", "PC"]
 FEATURES = (
     MediaPlayerEntityFeature.SELECT_SOURCE
     | MediaPlayerEntityFeature.TURN_ON
@@ -99,6 +99,9 @@ async def _setup(hass: HomeAssistant, language: str) -> dict:
         "bedroom_tv": add("bedroom_tv", bedroom_tv, bedroom.id, TV_SOURCES, "off"),
         "receiver": add("receiver", receiver, living.id, AVR_SOURCES),
     }
+
+    if language == "de":
+        entity_registry.async_update_entity(entities["receiver"], aliases={"Anlage"})
 
     entry = MockConfigEntry(domain=DOMAIN)
     entry.add_to_hass(hass)
@@ -288,6 +291,19 @@ async def test_builtin_sentences_unaffected(
         ("stelle den fernseher auf netflix", "living_tv", "Netflix"),
         ("eingang auf phono", "receiver", "Phono"),
         ("schalte auf den eingang bluetooth um", "receiver", "Bluetooth"),
+        # Ohne Verb
+        ("anlage auf pc", "receiver", "PC"),
+        ("die anlage auf pc umschalten", "receiver", "PC"),
+        ("anlage auf den pc stellen", "receiver", "PC"),
+        ("receiver auf cd", "receiver", "CD"),
+        ("wohnzimmer fernseher auf hdmi 2", "living_tv", "HDMI 2"),
+        ("wohnzimmer fernseher auf hdmi zwei schalten", "living_tv", "HDMI 2"),
+        ("fernseher im schlafzimmer auf netflix", "bedroom_tv", "Netflix"),
+        ("der fernseher im schlafzimmer auf apple tv umschalten", "bedroom_tv", "Apple TV"),
+        ("wohnzimmer receiver auf phono", "receiver", "Phono"),
+        ("stereoanlage auf bluetooth", "receiver", "Bluetooth"),
+        ("die musikanlage auf tuner umschalten", "receiver", "Tuner"),
+        ("fernseher auf netflix", "living_tv", "Netflix"),
     ],
 )
 async def test_sentences_de(
@@ -329,6 +345,11 @@ async def test_errors_de(hass: HomeAssistant, setup_de) -> None:
         "schalte den wohnzimmer fernseher aus",
         "schalte den receiver ein",
         "schalte den fernseher im schlafzimmer an",
+        "anlage stumm",
+        "anlage pausieren",
+        "anlage weiter",
+        "schalte die anlage aus",
+        "wohnzimmer auf 21 grad",
     ],
 )
 async def test_builtin_sentences_unaffected_de(
@@ -352,6 +373,10 @@ async def test_builtin_sentences_unaffected_de(
         ("stelle den wohnzimmer fernseher auf minimum", "living_tv", 0.01),
         ("stelle den wohnzimmer fernseher auf höchste stufe", "living_tv", 1.0),
         ("wohnzimmer fernseher auf 40", "living_tv", 0.4),
+        ("anlage auf 40", "receiver", 0.4),
+        ("anlage auf 30 prozent stellen", "receiver", 0.3),
+        ("anlage auf maximum stellen", "receiver", 1.0),
+        ("die anlage auf minimum", "receiver", 0.01),
         ("stelle den fernseher im schlafzimmer auf 25", "bedroom_tv", 0.25),
     ],
 )

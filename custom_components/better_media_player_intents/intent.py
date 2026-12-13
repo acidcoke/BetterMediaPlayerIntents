@@ -66,6 +66,8 @@ _NUMBER_WORDS = {
 _FILLER_WORDS = {
     "the", "input", "source", "channel", "port",
     "der", "die", "das", "den", "dem", "eingang", "quelle", "kanal", "anschluss", "um",
+    # Trailing verbs of verbless German sentences ("Anlage auf PC umschalten")
+    "umschalten", "schalten", "stellen", "setzen", "wechseln", "andern",
 }  # fmt: skip
 
 _MESSAGES = {
@@ -162,7 +164,10 @@ _VOLUME_WORDS = {
     "volle": 100, "full": 100,
     "min": 1, "minimum": 1, "minimal": 1, "minimale": 1, "niedrigste": 1,
 }  # fmt: skip
-_VOLUME_FILLERS = {"lautstarke", "stufe", "volume", "prozent", "percent", "auf", "die", "das"}
+_VOLUME_FILLERS = {
+    "lautstarke", "stufe", "volume", "prozent", "percent", "auf", "die", "das",
+    "stellen", "setzen", "einstellen", "machen", "schalten", "umschalten",
+}  # fmt: skip
 
 
 def volume_level(text: str) -> int | None:

@@ -92,16 +92,20 @@ amplifier, speaker, soundbar, sound bar, projector.
 | (schalte\|wechsle\|stelle\|setze\|ändere) den Eingang (vom\|beim\|am) *Gerät* auf *Quelle* | wechsle den Eingang vom Receiver auf Bluetooth |
 | wechsle zu *Quelle* (auf dem\|beim) *Gerät* | wechsle zu PlayStation 5 auf dem Wohnzimmer Fernseher |
 | (wähle\|nimm\|nutze) *Quelle* (beim\|für) *Gerät* | wähle CD beim Receiver |
+| *Gerät* auf *Quelle* [umschalten\|stellen\|schalten] | Anlage auf PC |
 | *Gerät* (Eingang\|Quelle) *Quelle* | Receiver Eingang Tuner |
 | schalte den *Gerätetyp* *Bereich* auf *Quelle* [um] | schalte den Fernseher im Schlafzimmer auf HDMI eins |
+| [der] *Gerätetyp* *Bereich* auf *Quelle* | Fernseher im Schlafzimmer auf Netflix |
 | wechsle *Bereich* auf *Quelle* | wechsle im Wohnzimmer auf Apple TV |
 | schalte den Eingang *Bereich* auf *Quelle* | schalte den Eingang im Schlafzimmer auf Netflix |
 | wechsle zu *Quelle* | wechsle zu Bluetooth |
 | schalte den *Gerätetyp* auf *Quelle* | schalte den Fernseher auf Netflix |
+| [die] *Gerätetyp* auf *Quelle* | Stereoanlage auf Bluetooth |
 | [den] Eingang auf *Quelle* | Eingang auf Phono |
 
 *Gerätetyp*: Fernseher, Fernsehgerät, TV, Glotze, Mediaplayer, Player, Receiver, AV-Receiver,
-Verstärker, Lautsprecher, Box, Soundbar, Beamer, Projektor. Zahlwörter wie „HDMI eins“ werden
+Verstärker, Lautsprecher, Box, Soundbar, Beamer, Projektor, Anlage, Stereoanlage, Musikanlage,
+HiFi-Anlage, Heimkino, Heimkinoanlage. Zahlwörter wie „HDMI eins“ werden
 erkannt, und Fehlermeldungen kommen auf Deutsch.
 
 Wenn statt einer Quelle eine Lautstärke gesagt wird („stelle den Fernseher auf 50“,
