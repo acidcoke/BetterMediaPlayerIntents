@@ -88,7 +88,7 @@ amplifier, speaker, soundbar, sound bar, projector.
 | Muster | Beispiel |
 | --- | --- |
 | (schalte\|wechsle) *Gerät* auf *Quelle* [um] | schalte den Wohnzimmer Fernseher auf HDMI 2 |
-| (stelle\|setze) *Gerät* auf *Quelle* um | stelle den Wohnzimmer Fernseher auf Netflix um |
+| (stelle\|setze) *Gerät* auf *Quelle* [um] | stelle den Wohnzimmer Fernseher auf Netflix |
 | (schalte\|wechsle\|stelle\|setze\|ändere) den Eingang (vom\|beim\|am) *Gerät* auf *Quelle* | wechsle den Eingang vom Receiver auf Bluetooth |
 | wechsle zu *Quelle* (auf dem\|beim) *Gerät* | wechsle zu PlayStation 5 auf dem Wohnzimmer Fernseher |
 | (wähle\|nimm\|nutze) *Quelle* (beim\|für) *Gerät* | wähle CD beim Receiver |
@@ -104,9 +104,9 @@ amplifier, speaker, soundbar, sound bar, projector.
 Verstärker, Lautsprecher, Box, Soundbar, Beamer, Projektor. Zahlwörter wie „HDMI eins“ werden
 erkannt, und Fehlermeldungen kommen auf Deutsch.
 
-„Stelle den Fernseher auf X“ **ohne** „um“ fehlt absichtlich: Home Assistant nutzt diesen Satz
-schon für die Lautstärke („stelle den Fernseher auf 50“). Mit „um“ am Ende oder mit
-„den Eingang“ funktioniert es.
+Wenn statt einer Quelle eine Lautstärke gesagt wird („stelle den Fernseher auf 50“,
+„… auf 30 Prozent“, „… auf maximum“), wird sie an die Lautstärke-Funktion von Home Assistant
+weitergegeben. Das gilt auch auf Englisch („set the receiver to 30“).
 
 ## Other languages
 

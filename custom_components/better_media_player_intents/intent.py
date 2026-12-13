@@ -11,12 +11,14 @@ import voluptuous as vol
 
 from homeassistant.components.media_player import (
     ATTR_INPUT_SOURCE,
+    ATTR_MEDIA_VOLUME_LEVEL,
     ATTR_INPUT_SOURCE_LIST,
     DOMAIN as MEDIA_PLAYER_DOMAIN,
     SERVICE_SELECT_SOURCE,
     MediaPlayerDeviceClass,
     MediaPlayerEntityFeature,
 )
+from homeassistant.components.media_player.const import INTENT_SET_VOLUME
 from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import (
@@ -74,6 +76,7 @@ _MESSAGES = {
         "none_has_source": "None of the matching media players has a source called {source}.",
         "ambiguous": "More than one media player has that source ({players}). "
         "Say which one to switch.",
+        "volume_set": "Volume set",
     },
     "de": {
         "no_sources": "{player} meldet gerade keine Eingangsquellen.",
@@ -82,6 +85,7 @@ _MESSAGES = {
         "none_has_source": "Keiner der passenden Mediaplayer hat eine Quelle namens {source}.",
         "ambiguous": "Mehrere Mediaplayer haben diese Quelle ({players}). "
         "Sag bitte, welcher umgeschaltet werden soll.",
+        "volume_set": "Lautstärke festgelegt",
     },
 }
 
@@ -151,6 +155,77 @@ def match_source(requested: str, source_list: Iterable[str]) -> str | None:
     return None
 
 
+# Volume words, after _normalize(). German matches Home Assistant's own
+# volume_mapping list ("maximal", "höchste", ...).
+_VOLUME_WORDS = {
+    "max": 100, "maximum": 100, "maximal": 100, "maximale": 100, "hochste": 100,
+    "volle": 100, "full": 100,
+    "min": 1, "minimum": 1, "minimal": 1, "minimale": 1, "niedrigste": 1,
+}  # fmt: skip
+_VOLUME_FILLERS = {"lautstarke", "stufe", "volume", "prozent", "percent", "auf", "die", "das"}
+
+
+def volume_level(text: str) -> int | None:
+    """Return a volume percentage if text is one ("50", "30 Prozent", "maximum")."""
+    stripped = text.strip()
+    words = [
+        w for w in _normalize(stripped).split() if w not in _VOLUME_FILLERS
+    ]
+    if len(words) != 1:
+        return None
+    word = words[0]
+    if word in _VOLUME_WORDS:
+        return _VOLUME_WORDS[word]
+    if word.isdigit() and 0 <= int(word) <= 100:
+        return int(word)
+    return None
+
+
+def _restore_cut_word(value: str, text_input: str | None) -> str:
+    """Undo the sentence matcher cutting a word ending into a following keyword.
+
+    German sentences end in an optional "um" ("schalte ... auf HDMI 2 um"),
+    and the matcher can split "Maximum" or "Medium" into "Maxim"/"Medi" + "um".
+    """
+    if not text_input:
+        return value
+    match = re.search(
+        rf"(?<!\w){re.escape(value.strip())}(\w+)", text_input, re.IGNORECASE
+    )
+    if match:
+        return value.strip() + match.group(1)
+    return value
+
+
+async def _async_set_volume(
+    intent_obj: intent.Intent, level: int
+) -> intent.IntentResponse:
+    """Hand a volume request over to Home Assistant's own volume intent."""
+    slots = {
+        key: {"value": intent_obj.slots[key]["value"]}
+        for key in ("name", "area", "floor", "preferred_area_id", "preferred_floor_id")
+        if key in intent_obj.slots
+    }
+    slots[ATTR_MEDIA_VOLUME_LEVEL] = {"value": level}
+    response = await intent.async_handle(
+        intent_obj.hass,
+        intent_obj.platform,
+        INTENT_SET_VOLUME,
+        slots,
+        intent_obj.text_input,
+        intent_obj.context,
+        intent_obj.language,
+        assistant=intent_obj.assistant,
+        device_id=intent_obj.device_id,
+        satellite_id=intent_obj.satellite_id,
+        conversation_agent_id=intent_obj.conversation_agent_id,
+    )
+    # Our sentences' response template talks about sources, so say it here.
+    if not response.speech and response.response_type != intent.IntentResponseType.ERROR:
+        response.async_set_speech(_message(intent_obj.language, "volume_set"))
+    return response
+
+
 def _entity_area_id(hass: HomeAssistant, entity_id: str) -> str | None:
     """Return the area of an entity, falling back to its device's area."""
     entry = er.async_get(hass).async_get(entity_id)
@@ -200,7 +275,10 @@ class SelectSourceIntentHandler(intent.ServiceIntentHandler):
     ) -> intent.IntentResponse:
         """Narrow the matched players down, then select the source."""
         hass = intent_obj.hass
-        requested: str = intent_obj.slots[ATTR_SOURCE]["value"]
+        requested = _restore_cut_word(
+            intent_obj.slots[ATTR_SOURCE]["value"], intent_obj.text_input
+        )
+        intent_obj.slots[ATTR_SOURCE]["value"] = requested
 
         resolved: dict[str, str] = {}
         for state in match_result.states:
@@ -209,6 +287,10 @@ class SelectSourceIntentHandler(intent.ServiceIntentHandler):
             )
             if source is not None:
                 resolved[state.entity_id] = source
+
+        if not resolved and (level := volume_level(requested)) is not None:
+            # "stelle den Fernseher auf 50" / "... auf maximum" is a volume.
+            return await _async_set_volume(intent_obj, level)
 
         if not resolved:
             return _error_response(

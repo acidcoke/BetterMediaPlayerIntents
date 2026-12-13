@@ -25,9 +25,13 @@ from custom_components.better_media_player_intents.const import (
 )
 from custom_components.better_media_player_intents.intent import match_source
 
-TV_SOURCES = ["TV", "HDMI 1", "HDMI 2", "PlayStation 5", "Apple TV", "Netflix"]
+TV_SOURCES = ["TV", "HDMI 1", "HDMI 2", "PlayStation 5", "Apple TV", "Netflix", "Medium"]
 AVR_SOURCES = ["Tuner", "CD", "Bluetooth", "HDMI 1", "Phono"]
-FEATURES = MediaPlayerEntityFeature.SELECT_SOURCE | MediaPlayerEntityFeature.TURN_ON
+FEATURES = (
+    MediaPlayerEntityFeature.SELECT_SOURCE
+    | MediaPlayerEntityFeature.TURN_ON
+    | MediaPlayerEntityFeature.VOLUME_SET
+)
 
 
 @pytest.mark.parametrize(
@@ -263,6 +267,11 @@ async def test_builtin_sentences_unaffected(
         ("schalte den wohnzimmer fernseher auf hdmi 2", "living_tv", "HDMI 2"),
         ("schalte den wohnzimmer fernseher auf hdmi zwei um", "living_tv", "HDMI 2"),
         ("stelle den wohnzimmer fernseher auf netflix um", "living_tv", "Netflix"),
+        ("stelle den wohnzimmer fernseher auf netflix", "living_tv", "Netflix"),
+        ("setze den receiver auf bluetooth", "receiver", "Bluetooth"),
+        ("schalte den wohnzimmer fernseher auf medium um", "living_tv", "Medium"),
+        ("stelle den wohnzimmer fernseher auf medium", "living_tv", "Medium"),
+        ("stelle den fernseher im schlafzimmer auf hdmi 1", "bedroom_tv", "HDMI 1"),
         ("wechsle den eingang vom receiver auf bluetooth", "receiver", "Bluetooth"),
         ("stelle die quelle beim receiver auf phono", "receiver", "Phono"),
         ("ändere die quelle vom schlafzimmer fernseher auf apple tv", "bedroom_tv", "Apple TV"),
@@ -276,6 +285,7 @@ async def test_builtin_sentences_unaffected(
         ("wechsle zu bluetooth", "receiver", "Bluetooth"),
         ("schalte den fernseher auf netflix", "living_tv", "Netflix"),
         ("stelle den fernseher auf netflix um", "living_tv", "Netflix"),
+        ("stelle den fernseher auf netflix", "living_tv", "Netflix"),
         ("eingang auf phono", "receiver", "Phono"),
         ("schalte auf den eingang bluetooth um", "receiver", "Bluetooth"),
     ],
@@ -329,3 +339,46 @@ async def test_builtin_sentences_unaffected_de(
 
     assert not setup_de["calls"]
     assert not response.speech["plain"]["speech"].startswith("Auf ")
+
+
+
+@pytest.mark.parametrize(
+    ("sentence", "entity", "level"),
+    [
+        ("stelle den wohnzimmer fernseher auf 50", "living_tv", 0.5),
+        ("stelle den wohnzimmer fernseher auf 30 prozent", "living_tv", 0.3),
+        ("setze den receiver auf 20", "receiver", 0.2),
+        ("stelle den wohnzimmer fernseher auf maximum", "living_tv", 1.0),
+        ("stelle den wohnzimmer fernseher auf minimum", "living_tv", 0.01),
+        ("stelle den wohnzimmer fernseher auf höchste stufe", "living_tv", 1.0),
+        ("wohnzimmer fernseher auf 40", "living_tv", 0.4),
+        ("stelle den fernseher im schlafzimmer auf 25", "bedroom_tv", 0.25),
+    ],
+)
+async def test_volume_still_works_de(
+    hass: HomeAssistant, setup_de, sentence, entity, level
+) -> None:
+    """A volume where a source would be goes to the volume intent."""
+    volume = async_mock_service(hass, "media_player", "volume_set")
+    response = await _say(hass, sentence, "de")
+
+    assert response.response_type == intent.IntentResponseType.ACTION_DONE, (
+        response.speech
+    )
+    assert response.speech["plain"]["speech"] == "Lautstärke festgelegt"
+    assert not setup_de["calls"]
+    assert [c.data for c in volume] == [
+        {"entity_id": setup_de[entity], "volume_level": level}
+    ]
+
+
+async def test_volume_still_works_en(hass: HomeAssistant, setup) -> None:
+    """Same in English: "set the receiver to 30" sets the volume."""
+    volume = async_mock_service(hass, "media_player", "volume_set")
+    response = await _say(hass, "set the receiver to 30")
+
+    assert response.speech["plain"]["speech"] == "Volume set"
+    assert [c.data for c in volume] == [
+        {"entity_id": setup["receiver"], "volume_level": 0.3}
+    ]
+    assert not setup["calls"]

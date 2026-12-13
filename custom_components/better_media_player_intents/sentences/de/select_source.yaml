@@ -1,8 +1,8 @@
 # Installed by the Better Media Player Intents integration.
 # Edits to the copy in custom_sentences/ are overwritten on restart.
 #
-# "stelle/setze <Gerät> auf X" without "Eingang" or "Quelle" is left out on
-# purpose: Home Assistant uses it for the volume ("stelle den Fernseher auf 50").
+# "stelle den Fernseher auf 50" or "... auf maximum" also matches these
+# sentences; the integration hands those over to Home Assistant's volume intent.
 language: de
 intents:
   BetterMediaPlayerSelectSource:
@@ -10,7 +10,7 @@ intents:
       # Ein Gerät mit Namen: "Schalte den Wohnzimmer Fernseher auf HDMI 2"
       - sentences:
           - "<bmpi_schalten> <name> auf <bmpi_quelle>[ um]"
-          - "<setzen> <name> auf <bmpi_quelle> um"
+          - "<setzen> <name> auf <bmpi_quelle>[ um]"
           - "(<bmpi_schalten>|<setzen>|änder[e]) <bmpi_eingang> (<von_dem>|<bmpi_bei_dem>) <name> auf <bmpi_quelle>[ um]"
           - "<bmpi_eingang> (<von_dem>|<bmpi_bei_dem>) <name> auf <bmpi_quelle>[ (umschalten|stellen|setzen|ändern)]"
           - "(<bmpi_schalten>|geh[e]) (auf|zu) <bmpi_quelle> (<bmpi_bei_dem>|auf [dem ]) <name>"
@@ -24,7 +24,7 @@ intents:
       # Ein Gerät in einem Bereich: "Schalte den Fernseher im Schlafzimmer auf Netflix"
       - sentences:
           - "<bmpi_schalten> [<artikel_bestimmt> ]<bmpi_geraet> <area> auf <bmpi_quelle>[ um]"
-          - "<setzen> [<artikel_bestimmt> ]<bmpi_geraet> <area> auf <bmpi_quelle> um"
+          - "<setzen> [<artikel_bestimmt> ]<bmpi_geraet> <area> auf <bmpi_quelle>[ um]"
           - "(<bmpi_schalten>|<setzen>|änder[e]) <bmpi_eingang> <area> auf <bmpi_quelle>[ um]"
           - "(<bmpi_schalten>|<setzen>|änder[e]) <bmpi_eingang> [<von_dem> ]<bmpi_geraet> <area> auf <bmpi_quelle>[ um]"
           - "<bmpi_schalten> <area> (auf|zu) <bmpi_quelle>[ um]"
@@ -35,7 +35,7 @@ intents:
           - "(<bmpi_schalten>|<setzen>|änder[e]) <bmpi_eingang> auf <bmpi_quelle>[ um]"
           - "(<bmpi_schalten>|<setzen>|änder[e]) <bmpi_eingang> <von_dem> <bmpi_geraet> auf <bmpi_quelle>[ um]"
           - "<bmpi_schalten> [<artikel_bestimmt> ]<bmpi_geraet> auf <bmpi_quelle>[ um]"
-          - "<setzen> [<artikel_bestimmt> ]<bmpi_geraet> auf <bmpi_quelle> um"
+          - "<setzen> [<artikel_bestimmt> ]<bmpi_geraet> auf <bmpi_quelle>[ um]"
           - "(wechsle|wechsel|geh[e]) (auf|zu) <bmpi_quelle>"
           - "<bmpi_schalten> (auf|zu) [<bmpi_eingang> ]<bmpi_quelle>[ um]"
           - "<bmpi_eingang> auf <bmpi_quelle>[ (umschalten|stellen|setzen|ändern)]"
