@@ -170,19 +170,61 @@ _VOLUME_FILLERS = {
 }  # fmt: skip
 
 
+# Number words up to 100, after _normalize() (umlauts stripped, ß -> ss).
+# Single digits are already digits: _normalize() turns "fünf"/"five" into "5".
+_UNITS_DE = {
+    "ein": 1, "eins": 1, "zwei": 2, "drei": 3, "vier": 4, "funf": 5,
+    "sechs": 6, "sieben": 7, "acht": 8, "neun": 9,
+}  # fmt: skip
+_TENS_DE = {
+    "zwanzig": 20, "dreissig": 30, "vierzig": 40, "funfzig": 50,
+    "sechzig": 60, "siebzig": 70, "achtzig": 80, "neunzig": 90,
+}  # fmt: skip
+_TENS_EN = {
+    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+    "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+}  # fmt: skip
+_SIMPLE_NUMBERS = {
+    **_UNITS_DE, **_TENS_DE, **_TENS_EN,
+    "zehn": 10, "elf": 11, "zwolf": 12, "dreizehn": 13, "vierzehn": 14,
+    "funfzehn": 15, "sechzehn": 16, "siebzehn": 17, "achtzehn": 18,
+    "neunzehn": 19, "hundert": 100, "einhundert": 100,
+    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
+    "hundred": 100, "ahundred": 100, "1hundred": 100,
+}  # fmt: skip
+_UNIT_PATTERN = "|".join([*_UNITS_DE, "[1-9]"])
+_GERMAN_COMPOUND = re.compile(rf"^({_UNIT_PATTERN})und({'|'.join(_TENS_DE)})$")
+_ENGLISH_COMPOUND = re.compile(rf"^({'|'.join(_TENS_EN)})([1-9])$")
+
+
+def parse_number(text: str) -> int | None:
+    """Parse "45", "fünfundvierzig", "fünf und vierzig" or "forty five"."""
+    joined = _normalize(text).replace(" ", "")
+    if joined.isdigit():
+        return int(joined)
+    if joined in _SIMPLE_NUMBERS:
+        return _SIMPLE_NUMBERS[joined]
+    if match := _GERMAN_COMPOUND.match(joined):
+        unit = match.group(1)
+        return _TENS_DE[match.group(2)] + (
+            int(unit) if unit.isdigit() else _UNITS_DE[unit]
+        )
+    if match := _ENGLISH_COMPOUND.match(joined):
+        return _TENS_EN[match.group(1)] + int(match.group(2))
+    return None
+
+
 def volume_level(text: str) -> int | None:
     """Return a volume percentage if text is one ("50", "30 Prozent", "maximum")."""
-    stripped = text.strip()
-    words = [
-        w for w in _normalize(stripped).split() if w not in _VOLUME_FILLERS
-    ]
-    if len(words) != 1:
+    words = [w for w in _normalize(text).split() if w not in _VOLUME_FILLERS]
+    if not words:
         return None
-    word = words[0]
-    if word in _VOLUME_WORDS:
-        return _VOLUME_WORDS[word]
-    if word.isdigit() and 0 <= int(word) <= 100:
-        return int(word)
+    if len(words) == 1 and words[0] in _VOLUME_WORDS:
+        return _VOLUME_WORDS[words[0]]
+    number = parse_number(" ".join(words))
+    if number is not None and 0 <= number <= 100:
+        return number
     return None
 
 

@@ -377,6 +377,12 @@ async def test_builtin_sentences_unaffected_de(
         ("anlage auf 30 prozent stellen", "receiver", 0.3),
         ("anlage auf maximum stellen", "receiver", 1.0),
         ("die anlage auf minimum", "receiver", 0.01),
+        ("anlage auf fünfundvierzig", "receiver", 0.45),
+        ("anlage auf fünf und vierzig stellen", "receiver", 0.45),
+        ("stelle den wohnzimmer fernseher auf zweiundzwanzig prozent", "living_tv", 0.22),
+        ("anlage auf dreißig", "receiver", 0.3),
+        ("anlage auf hundert", "receiver", 1.0),
+        ("anlage auf zwölf", "receiver", 0.12),
         ("stelle den fernseher im schlafzimmer auf 25", "bedroom_tv", 0.25),
     ],
 )
@@ -407,3 +413,38 @@ async def test_volume_still_works_en(hass: HomeAssistant, setup) -> None:
         {"entity_id": setup["receiver"], "volume_level": 0.3}
     ]
     assert not setup["calls"]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("fünfundvierzig", 45),
+        ("fünf und vierzig", 45),
+        ("einundzwanzig Prozent", 21),
+        ("dreißig", 30),
+        ("hundert", 100),
+        ("zwölf", 12),
+        ("forty five", 45),
+        ("forty-five", 45),
+        ("maximum", 100),
+        ("HDMI 2", None),
+        ("PC", None),
+        ("hundertzwei", None),
+    ],
+)
+def test_volume_level(text: str, expected: int | None) -> None:
+    """Spoken volumes, including German compound number words."""
+    from custom_components.better_media_player_intents.intent import volume_level
+
+    assert volume_level(text) == expected
+
+
+async def test_volume_number_words_en(hass: HomeAssistant, setup) -> None:
+    """English number words are passed on as a volume too."""
+    volume = async_mock_service(hass, "media_player", "volume_set")
+    response = await _say(hass, "set the receiver to forty five")
+
+    assert response.speech["plain"]["speech"] == "Volume set"
+    assert [c.data for c in volume] == [
+        {"entity_id": setup["receiver"], "volume_level": 0.45}
+    ]
