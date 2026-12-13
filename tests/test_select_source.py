@@ -1,0 +1,232 @@
+"""Tests for selecting a media player's input source."""
+
+from pathlib import Path
+
+import pytest
+
+from homeassistant.components import conversation
+from homeassistant.components.media_player import MediaPlayerEntityFeature
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.helpers import (
+    area_registry as ar,
+    entity_registry as er,
+    intent,
+)
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_mock_service,
+)
+
+from custom_components.better_media_player_intents.const import (
+    DOMAIN,
+    INTENT_SELECT_SOURCE,
+    SENTENCES_FILE_NAME,
+)
+from custom_components.better_media_player_intents.intent import match_source
+
+TV_SOURCES = ["TV", "HDMI 1", "HDMI 2", "PlayStation 5", "Apple TV", "Netflix"]
+AVR_SOURCES = ["Tuner", "CD", "Bluetooth", "HDMI 1", "Phono"]
+FEATURES = MediaPlayerEntityFeature.SELECT_SOURCE | MediaPlayerEntityFeature.TURN_ON
+
+
+@pytest.mark.parametrize(
+    ("said", "expected"),
+    [
+        ("HDMI 1", "HDMI 1"),
+        ("hdmi one", "HDMI 1"),
+        ("hdmi1", "HDMI 1"),
+        ("the hdmi 2 input", "HDMI 2"),
+        ("playstation 5", "PlayStation 5"),
+        ("play station five", "PlayStation 5"),
+        ("netflix", "Netflix"),
+        ("net flicks", "Netflix"),
+        ("apple tv", "Apple TV"),
+        ("tv", "TV"),
+        ("xbox", None),
+    ],
+)
+def test_match_source(said: str, expected: str | None) -> None:
+    """Spoken names resolve to the player's own source names."""
+    assert match_source(said, TV_SOURCES) == expected
+
+
+@pytest.fixture
+async def setup(hass: HomeAssistant, area_registry: ar.AreaRegistry,
+                entity_registry: er.EntityRegistry):
+    """Two TVs in two areas, one receiver, and the integration loaded."""
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "conversation", {})
+    assert await async_setup_component(hass, "intent", {})
+
+    living = area_registry.async_create("Living Room")
+    bedroom = area_registry.async_create("Bedroom")
+
+    def add(object_id: str, name: str, area_id: str, sources, state="on"):
+        entry = entity_registry.async_get_or_create(
+            "media_player", "test", object_id, suggested_object_id=object_id
+        )
+        entity_registry.async_update_entity(entry.entity_id, area_id=area_id)
+        hass.states.async_set(
+            entry.entity_id,
+            state,
+            {
+                "friendly_name": name,
+                "supported_features": FEATURES,
+                "source_list": sources,
+                "source": sources[0],
+            },
+        )
+        return entry.entity_id
+
+    entities = {
+        "living_tv": add("living_room_tv", "Living Room TV", living.id, TV_SOURCES),
+        "bedroom_tv": add("bedroom_tv", "Bedroom TV", bedroom.id, TV_SOURCES, "off"),
+        "receiver": add("receiver", "Receiver", living.id, AVR_SOURCES),
+    }
+
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    calls = async_mock_service(hass, "media_player", "select_source")
+    return {"entry": entry, "calls": calls, "areas": (living, bedroom), **entities}
+
+
+async def _say(hass: HomeAssistant, text: str, device_id: str | None = None):
+    result = await conversation.async_converse(
+        hass, text, None, Context(), "en", device_id=device_id
+    )
+    return result.response
+
+
+@pytest.mark.parametrize(
+    ("sentence", "entity", "source"),
+    [
+        ("switch the living room tv to hdmi 2", "living_tv", "HDMI 2"),
+        ("change the input of the bedroom tv to netflix", "bedroom_tv", "Netflix"),
+        ("set receiver source to bluetooth", "receiver", "Bluetooth"),
+        ("switch to playstation 5 on living room tv", "living_tv", "PlayStation 5"),
+        ("use phono on the receiver", "receiver", "Phono"),
+        ("switch the tv in the bedroom to hdmi one", "bedroom_tv", "HDMI 1"),
+        ("change to apple tv in the living room", "living_tv", "Apple TV"),
+        ("switch the receiver in the living room to cd", "receiver", "CD"),
+    ],
+)
+async def test_sentences(hass: HomeAssistant, setup, sentence, entity, source) -> None:
+    """Sentences reach the intent and call select_source on the right player."""
+    response = await _say(hass, sentence)
+
+    assert response.response_type == intent.IntentResponseType.ACTION_DONE, (
+        response.speech
+    )
+    assert response.speech["plain"]["speech"] == f"Switched to {source}"
+    calls = setup["calls"]
+    assert len(calls) == 1
+    assert calls[0].data == {"entity_id": setup[entity], "source": source}
+
+
+async def test_unknown_source_lists_options(hass: HomeAssistant, setup) -> None:
+    """Asking for a source the player lacks says which ones it has."""
+    response = await _say(hass, "switch the receiver to xbox")
+
+    assert response.response_type == intent.IntentResponseType.ERROR
+    speech = response.speech["plain"]["speech"]
+    assert "Receiver has no source called xbox" in speech
+    assert "Bluetooth" in speech
+    assert not setup["calls"]
+
+
+async def test_no_target_uses_only_player_with_source(
+    hass: HomeAssistant, setup
+) -> None:
+    """Only one player has the source, so no name is needed."""
+    response = await _say(hass, "switch input to bluetooth")
+
+    assert response.response_type == intent.IntentResponseType.ACTION_DONE
+    assert setup["calls"][0].data["entity_id"] == setup["receiver"]
+
+
+async def test_no_target_prefers_the_player_that_is_on(
+    hass: HomeAssistant, setup
+) -> None:
+    """Both TVs have Netflix but only the living room one is on."""
+    response = await _say(hass, "switch the tv to netflix")
+
+    assert response.response_type == intent.IntentResponseType.ACTION_DONE
+    assert setup["calls"][0].data["entity_id"] == setup["living_tv"]
+
+
+async def test_no_target_ambiguous(hass: HomeAssistant, setup) -> None:
+    """All three players have HDMI 1 and two are on: ask which."""
+    response = await _say(hass, "switch input to hdmi 1")
+
+    assert response.response_type == intent.IntentResponseType.ERROR
+    assert "Say which one" in response.speech["plain"]["speech"]
+    assert not setup["calls"]
+
+
+async def test_llm_style_intent_call(hass: HomeAssistant, setup) -> None:
+    """LLM agents call the intent with slots directly."""
+    response = await intent.async_handle(
+        hass,
+        "test",
+        INTENT_SELECT_SOURCE,
+        {"name": {"value": "Bedroom TV"}, "source": {"value": "hdmi two"}},
+        assistant=conversation.DOMAIN,
+    )
+    assert response.response_type == intent.IntentResponseType.ACTION_DONE
+    assert setup["calls"][0].data == {
+        "entity_id": setup["bedroom_tv"],
+        "source": "HDMI 2",
+    }
+
+
+async def test_intent_exposed_to_llm(hass: HomeAssistant, setup) -> None:
+    """The intent is offered as a tool by the Assist LLM API."""
+    from homeassistant.helpers import llm
+
+    api = await llm.async_get_api(
+        hass,
+        llm.LLM_API_ASSIST,
+        llm.LLMContext(
+            platform="test",
+            context=Context(),
+            language="en",
+            assistant=conversation.DOMAIN,
+            device_id=None,
+        ),
+    )
+    assert INTENT_SELECT_SOURCE in [tool.name for tool in api.tools]
+
+
+async def test_sentences_installed_and_removed(hass: HomeAssistant, setup) -> None:
+    """The sentence file is copied on setup and removed on unload."""
+    target = Path(hass.config.path("custom_sentences", "en", SENTENCES_FILE_NAME))
+    assert target.exists()
+
+    assert await hass.config_entries.async_unload(setup["entry"].entry_id)
+    await hass.async_block_till_done()
+    assert not target.exists()
+    assert INTENT_SELECT_SOURCE not in {h.intent_type for h in intent.async_get(hass)}
+
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "set the living room tv volume to 50",
+        "turn off the living room tv",
+        "switch on the receiver",
+        "turn the receiver off",
+    ],
+)
+async def test_builtin_sentences_unaffected(
+    hass: HomeAssistant, setup, sentence
+) -> None:
+    """Our sentences do not capture the built-in media player commands."""
+    response = await _say(hass, sentence)
+
+    assert not setup["calls"]
+    assert not response.speech["plain"]["speech"].startswith("Switched to")

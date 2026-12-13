@@ -1,0 +1,45 @@
+# Installed by the Better Media Player Intents integration.
+# Edits to the copy in custom_sentences/ are overwritten on restart.
+language: en
+intents:
+  BetterMediaPlayerSelectSource:
+    data:
+      # A media player named by name: "switch the living room TV to HDMI 1"
+      - sentences:
+          - "(switch|change|set|turn) <bmpi_player> [(input|source)] to <bmpi_source>"
+          - "(switch|change|set) [the] (input|source) (of|on|for) <bmpi_player> to <bmpi_source>"
+          - "(switch|change) to <bmpi_source> on <bmpi_player>"
+          - "(select|choose|use) <bmpi_source> (on|for) <bmpi_player>"
+          - "<bmpi_player> (input|source) <bmpi_source>"
+        requires_context:
+          domain: media_player
+
+      # A media player in an area: "switch the TV in the bedroom to HDMI 2"
+      - sentences:
+          - "(switch|change|set|turn) [the] <bmpi_device> in <bmpi_area> [(input|source)] to <bmpi_source>"
+          - "(switch|change|set) [the] [<bmpi_device>] (input|source) in <bmpi_area> to <bmpi_source>"
+          - "(switch|change|set) <bmpi_area> <bmpi_device> [(input|source)] to <bmpi_source>"
+          - "(switch|change) to <bmpi_source> in <bmpi_area>"
+
+      # No player named: the satellite's area is used, then the player that is on.
+      - sentences:
+          - "(switch|change|set) [the] [<bmpi_device>] (input|source) to <bmpi_source>"
+          - "(switch|change|turn) [the] <bmpi_device> to <bmpi_source>"
+          - "(switch|change) to [the] <bmpi_source> (input|source)"
+          - "(switch|change) (input|source) to <bmpi_source>"
+          - "(select|use) [the] <bmpi_source> (input|source)"
+
+lists:
+  source:
+    wildcard: true
+
+expansion_rules:
+  bmpi_player: "[the] {name}"
+  bmpi_area: "[the] {area}"
+  bmpi_source: "[the] {source}"
+  bmpi_device: "(tv|television|telly|media player|player|receiver|amp|amplifier|av receiver|speaker|soundbar|sound bar|projector)"
+
+responses:
+  intents:
+    BetterMediaPlayerSelectSource:
+      default: "Switched to {{ slots.source }}"

@@ -1,0 +1,99 @@
+# Better Media Player Intents
+
+A Home Assistant integration that adds the Assist voice intents media players are missing.
+It starts with one: **selecting the input source**.
+
+> "Switch the living room TV to HDMI 2"
+> "Change the input of the receiver to Bluetooth"
+> "Switch to PlayStation 5" (from a voice satellite, no player named)
+
+## What it adds
+
+### `BetterMediaPlayerSelectSource`
+
+Calls `media_player.select_source` on media players that support selecting a source.
+
+- **The spoken source is matched to the player's own `source_list`.** "hdmi one", "HDMI1" and
+  "the hdmi 1 input" all become `HDMI 1`; "play station five" becomes `PlayStation 5`; small
+  speech-to-text slips ("net flicks") are fuzzy-matched.
+- **The player can be named, given by area, or left out.**
+  - By name or alias: "switch the bedroom TV to Netflix".
+  - By area: "switch the TV in the bedroom to HDMI 1".
+  - Left out: only players that have the requested source are considered. If there is still more
+    than one, it uses the voice satellite's area, then players that are on. If it still can't tell,
+    it asks which one.
+- **The errors are useful.** "Receiver has no source called xbox. It has: Tuner, CD, Bluetooth,
+  HDMI 1, Phono."
+- **LLM agents can use it too.** The intent is registered with Home Assistant, so the Assist API
+  offers it as a tool to OpenAI, Anthropic, Ollama and other conversation agents.
+
+Only media players exposed to Assist are matched.
+
+## Installation
+
+### HACS
+
+1. In HACS, open the menu and choose **Custom repositories**.
+2. Add `https://github.com/acidcoke/BetterMediaPlayerIntents` with the type **Integration**.
+3. Install **Better Media Player Intents** and restart Home Assistant.
+4. Go to **Settings → Devices & services → Add integration** and add **Better Media Player Intents**.
+
+### Manually
+
+Copy `custom_components/better_media_player_intents` into your `config/custom_components/` folder,
+restart Home Assistant, then add the integration as in step 4.
+
+## How the sentences are installed
+
+Home Assistant's built-in conversation agent only reads custom sentences from
+`config/custom_sentences/<language>/`. When the integration is set up it copies its sentence file
+there as `better_media_player_intents.yaml` and reloads the agent; when it is removed, it deletes
+that file again. Do not edit that copy: it is overwritten at every start. Put your own sentences
+for the intent in a separate file in the same folder, for example:
+
+```yaml
+# config/custom_sentences/en/my_sources.yaml
+language: en
+intents:
+  BetterMediaPlayerSelectSource:
+    data:
+      - sentences:
+          - "game time on [the] {name}"
+        slots:
+          source: "PlayStation 5"
+        requires_context:
+          domain: media_player
+```
+
+## Supported sentences (English)
+
+| Pattern | Example |
+| --- | --- |
+| (switch\|change\|set\|turn) *player* [input\|source] to *source* | switch the living room tv to hdmi 2 |
+| (switch\|change\|set) the (input\|source) (of\|on\|for) *player* to *source* | change the input of the receiver to bluetooth |
+| (switch\|change) to *source* on *player* | switch to apple tv on the bedroom tv |
+| (select\|choose\|use) *source* (on\|for) *player* | use phono on the receiver |
+| *player* (input\|source) *source* | living room tv input hdmi 1 |
+| (switch\|change\|set\|turn) the *device* in *area* to *source* | switch the tv in the bedroom to netflix |
+| (switch\|change) to *source* in *area* | change to apple tv in the living room |
+| (switch\|change\|set) the [*device*] (input\|source) to *source* | switch the input to hdmi 1 |
+| (switch\|change\|turn) the *device* to *source* | switch the tv to netflix |
+
+*device* is one of: tv, television, telly, media player, player, receiver, av receiver, amp,
+amplifier, speaker, soundbar, sound bar, projector.
+
+Only English sentences ship today. To add a language, add
+`custom_components/better_media_player_intents/sentences/<language>/select_source.yaml` with the
+same intent and slots; pull requests are welcome.
+
+## Notes
+
+- Many TVs ignore a source change while they are off. Turn the TV on first.
+- If a player reports no `source_list` while it is off, it can't be matched until it is on.
+
+## Development
+
+```bash
+pip install -r requirements_test.txt
+pytest
+```
