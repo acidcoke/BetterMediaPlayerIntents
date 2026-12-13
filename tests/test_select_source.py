@@ -44,6 +44,9 @@ FEATURES = MediaPlayerEntityFeature.SELECT_SOURCE | MediaPlayerEntityFeature.TUR
         ("apple tv", "Apple TV"),
         ("tv", "TV"),
         ("xbox", None),
+        ("hdmi eins", "HDMI 1"),
+        ("den eingang hdmi zwei", "HDMI 2"),
+        ("playstation fünf", "PlayStation 5"),
     ],
 )
 def test_match_source(said: str, expected: str | None) -> None:
@@ -51,16 +54,24 @@ def test_match_source(said: str, expected: str | None) -> None:
     assert match_source(said, TV_SOURCES) == expected
 
 
-@pytest.fixture
-async def setup(hass: HomeAssistant, area_registry: ar.AreaRegistry,
-                entity_registry: er.EntityRegistry):
+NAMES = {
+    "en": ("Living Room", "Bedroom", "Living Room TV", "Bedroom TV", "Receiver"),
+    "de": ("Wohnzimmer", "Schlafzimmer", "Wohnzimmer Fernseher", "Schlafzimmer Fernseher", "Receiver"),
+}  # fmt: skip
+
+
+async def _setup(hass: HomeAssistant, language: str) -> dict:
     """Two TVs in two areas, one receiver, and the integration loaded."""
+    area_registry = ar.async_get(hass)
+    entity_registry = er.async_get(hass)
+    living_name, bedroom_name, living_tv, bedroom_tv, receiver = NAMES[language]
+
     assert await async_setup_component(hass, "homeassistant", {})
     assert await async_setup_component(hass, "conversation", {})
     assert await async_setup_component(hass, "intent", {})
 
-    living = area_registry.async_create("Living Room")
-    bedroom = area_registry.async_create("Bedroom")
+    living = area_registry.async_create(living_name)
+    bedroom = area_registry.async_create(bedroom_name)
 
     def add(object_id: str, name: str, area_id: str, sources, state="on"):
         entry = entity_registry.async_get_or_create(
@@ -80,9 +91,9 @@ async def setup(hass: HomeAssistant, area_registry: ar.AreaRegistry,
         return entry.entity_id
 
     entities = {
-        "living_tv": add("living_room_tv", "Living Room TV", living.id, TV_SOURCES),
-        "bedroom_tv": add("bedroom_tv", "Bedroom TV", bedroom.id, TV_SOURCES, "off"),
-        "receiver": add("receiver", "Receiver", living.id, AVR_SOURCES),
+        "living_tv": add("living_room_tv", living_tv, living.id, TV_SOURCES),
+        "bedroom_tv": add("bedroom_tv", bedroom_tv, bedroom.id, TV_SOURCES, "off"),
+        "receiver": add("receiver", receiver, living.id, AVR_SOURCES),
     }
 
     entry = MockConfigEntry(domain=DOMAIN)
@@ -94,9 +105,23 @@ async def setup(hass: HomeAssistant, area_registry: ar.AreaRegistry,
     return {"entry": entry, "calls": calls, "areas": (living, bedroom), **entities}
 
 
-async def _say(hass: HomeAssistant, text: str, device_id: str | None = None):
+@pytest.fixture
+async def setup(hass: HomeAssistant) -> dict:
+    """English setup."""
+    return await _setup(hass, "en")
+
+
+@pytest.fixture
+async def setup_de(hass: HomeAssistant) -> dict:
+    """German setup."""
+    return await _setup(hass, "de")
+
+
+async def _say(
+    hass: HomeAssistant, text: str, language: str = "en", device_id: str | None = None
+):
     result = await conversation.async_converse(
-        hass, text, None, Context(), "en", device_id=device_id
+        hass, text, None, Context(), language, device_id=device_id
     )
     return result.response
 
@@ -230,3 +255,77 @@ async def test_builtin_sentences_unaffected(
 
     assert not setup["calls"]
     assert not response.speech["plain"]["speech"].startswith("Switched to")
+
+
+@pytest.mark.parametrize(
+    ("sentence", "entity", "source"),
+    [
+        ("schalte den wohnzimmer fernseher auf hdmi 2", "living_tv", "HDMI 2"),
+        ("schalte den wohnzimmer fernseher auf hdmi zwei um", "living_tv", "HDMI 2"),
+        ("stelle den wohnzimmer fernseher auf netflix um", "living_tv", "Netflix"),
+        ("wechsle den eingang vom receiver auf bluetooth", "receiver", "Bluetooth"),
+        ("stelle die quelle beim receiver auf phono", "receiver", "Phono"),
+        ("ändere die quelle vom schlafzimmer fernseher auf apple tv", "bedroom_tv", "Apple TV"),
+        ("wechsle zu playstation 5 auf dem wohnzimmer fernseher", "living_tv", "PlayStation 5"),
+        ("wähle cd beim receiver", "receiver", "CD"),
+        ("receiver eingang tuner", "receiver", "Tuner"),
+        ("schalte den fernseher im schlafzimmer auf hdmi eins", "bedroom_tv", "HDMI 1"),
+        ("schalte den receiver im wohnzimmer auf cd um", "receiver", "CD"),
+        ("wechsle im wohnzimmer auf apple tv", "living_tv", "Apple TV"),
+        ("schalte den eingang im schlafzimmer auf netflix", "bedroom_tv", "Netflix"),
+        ("wechsle zu bluetooth", "receiver", "Bluetooth"),
+        ("schalte den fernseher auf netflix", "living_tv", "Netflix"),
+        ("stelle den fernseher auf netflix um", "living_tv", "Netflix"),
+        ("eingang auf phono", "receiver", "Phono"),
+        ("schalte auf den eingang bluetooth um", "receiver", "Bluetooth"),
+    ],
+)
+async def test_sentences_de(
+    hass: HomeAssistant, setup_de, sentence, entity, source
+) -> None:
+    """German sentences reach the intent and call select_source."""
+    response = await _say(hass, sentence, "de")
+
+    assert response.response_type == intent.IntentResponseType.ACTION_DONE, (
+        response.speech
+    )
+    assert response.speech["plain"]["speech"] == f"Auf {source} umgeschaltet"
+    calls = setup_de["calls"]
+    assert len(calls) == 1
+    assert calls[0].data == {"entity_id": setup_de[entity], "source": source}
+
+
+async def test_errors_de(hass: HomeAssistant, setup_de) -> None:
+    """Errors are spoken in German."""
+    response = await _say(hass, "schalte den receiver auf xbox", "de")
+    assert response.response_type == intent.IntentResponseType.ERROR
+    assert response.speech["plain"]["speech"].startswith(
+        "Receiver hat keine Quelle namens xbox. Verfügbar sind: Tuner"
+    )
+
+    response = await _say(hass, "wechsle den eingang auf hdmi 1", "de")
+    assert response.response_type == intent.IntentResponseType.ERROR
+    assert "welcher umgeschaltet werden soll" in response.speech["plain"]["speech"]
+    assert not setup_de["calls"]
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "stelle den wohnzimmer fernseher auf 50",
+        "stelle den wohnzimmer fernseher auf 30 prozent",
+        "setze die lautstärke vom receiver auf 20",
+        "wohnzimmer fernseher auf 40",
+        "schalte den wohnzimmer fernseher aus",
+        "schalte den receiver ein",
+        "schalte den fernseher im schlafzimmer an",
+    ],
+)
+async def test_builtin_sentences_unaffected_de(
+    hass: HomeAssistant, setup_de, sentence
+) -> None:
+    """Volume and on/off commands still go to the built-in intents."""
+    response = await _say(hass, sentence, "de")
+
+    assert not setup_de["calls"]
+    assert not response.speech["plain"]["speech"].startswith("Auf ")

@@ -44,11 +44,51 @@ _NUMBER_WORDS = {
     "second": "2",
     "third": "3",
     "fourth": "4",
+    # German (after accents are stripped: fünf -> funf)
+    "null": "0",
+    "eins": "1",
+    "zwei": "2",
+    "zwo": "2",
+    "drei": "3",
+    "vier": "4",
+    "funf": "5",
+    "sechs": "6",
+    "sieben": "7",
+    "acht": "8",
+    "neun": "9",
+    "zehn": "10",
 }
 
 # Words people add around a source name that are not part of it
 # ("the HDMI 1 input", "source TV").
-_FILLER_WORDS = {"the", "input", "source", "channel", "port"}
+_FILLER_WORDS = {
+    "the", "input", "source", "channel", "port",
+    "der", "die", "das", "den", "dem", "eingang", "quelle", "kanal", "anschluss", "um",
+}  # fmt: skip
+
+_MESSAGES = {
+    "en": {
+        "no_sources": "{player} does not report any input sources right now.",
+        "no_source": "{player} has no source called {source}. It has: {sources}.",
+        "current": " It is on {current}.",
+        "none_has_source": "None of the matching media players has a source called {source}.",
+        "ambiguous": "More than one media player has that source ({players}). "
+        "Say which one to switch.",
+    },
+    "de": {
+        "no_sources": "{player} meldet gerade keine Eingangsquellen.",
+        "no_source": "{player} hat keine Quelle namens {source}. Verfügbar sind: {sources}.",
+        "current": " Aktuell ist {current} gewählt.",
+        "none_has_source": "Keiner der passenden Mediaplayer hat eine Quelle namens {source}.",
+        "ambiguous": "Mehrere Mediaplayer haben diese Quelle ({players}). "
+        "Sag bitte, welcher umgeschaltet werden soll.",
+    },
+}
+
+
+def _message(language: str | None, key: str, **kwargs: str) -> str:
+    lang = (language or "en").split("-")[0].split("_")[0].lower()
+    return _MESSAGES.get(lang, _MESSAGES["en"])[key].format(**kwargs)
 
 _FUZZY_CUTOFF = 0.75
 
@@ -172,7 +212,10 @@ class SelectSourceIntentHandler(intent.ServiceIntentHandler):
 
         if not resolved:
             return _error_response(
-                intent_obj, _no_source_message(requested, match_result.states)
+                intent_obj,
+                _no_source_message(
+                    intent_obj.language, requested, match_result.states
+                ),
             )
 
         candidates = [s for s in match_result.states if s.entity_id in resolved]
@@ -188,8 +231,7 @@ class SelectSourceIntentHandler(intent.ServiceIntentHandler):
                 names = ", ".join(sorted(s.name for s in candidates))
                 return _error_response(
                     intent_obj,
-                    f"More than one media player has that source ({names}). "
-                    "Say which one to switch.",
+                    _message(intent_obj.language, "ambiguous", players=names),
                 )
 
         # The base class reports and acts on match_result.states.
@@ -262,17 +304,23 @@ def _error_response(intent_obj: intent.Intent, message: str) -> intent.IntentRes
     return response
 
 
-def _no_source_message(requested: str, states: list[State]) -> str:
-    if len(states) == 1:
-        state = states[0]
-        sources = state.attributes.get(ATTR_INPUT_SOURCE_LIST) or []
-        if not sources:
-            return f"{state.name} does not report any input sources right now."
-        current = state.attributes.get(ATTR_INPUT_SOURCE)
-        listed = ", ".join(sources)
-        suffix = f" It is on {current}." if current else ""
-        return f"{state.name} has no source called {requested}. It has: {listed}.{suffix}"
-    return f"None of the matching media players has a source called {requested}."
+def _no_source_message(language: str | None, requested: str, states: list[State]) -> str:
+    if len(states) != 1:
+        return _message(language, "none_has_source", source=requested)
+    state = states[0]
+    sources = state.attributes.get(ATTR_INPUT_SOURCE_LIST) or []
+    if not sources:
+        return _message(language, "no_sources", player=state.name)
+    text = _message(
+        language,
+        "no_source",
+        player=state.name,
+        source=requested,
+        sources=", ".join(sources),
+    )
+    if current := state.attributes.get(ATTR_INPUT_SOURCE):
+        text += _message(language, "current", current=current)
+    return text
 
 
 async def async_setup_intents(hass: HomeAssistant) -> None:

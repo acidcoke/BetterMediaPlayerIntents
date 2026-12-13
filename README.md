@@ -6,6 +6,7 @@ It starts with one: **selecting the input source**.
 > "Switch the living room TV to HDMI 2"
 > "Change the input of the receiver to Bluetooth"
 > "Switch to PlayStation 5" (from a voice satellite, no player named)
+> "Schalte den Fernseher im Wohnzimmer auf HDMI 2"
 
 ## What it adds
 
@@ -82,7 +83,34 @@ intents:
 *device* is one of: tv, television, telly, media player, player, receiver, av receiver, amp,
 amplifier, speaker, soundbar, sound bar, projector.
 
-Only English sentences ship today. To add a language, add
+## Unterstützte Sätze (Deutsch)
+
+| Muster | Beispiel |
+| --- | --- |
+| (schalte\|wechsle) *Gerät* auf *Quelle* [um] | schalte den Wohnzimmer Fernseher auf HDMI 2 |
+| (stelle\|setze) *Gerät* auf *Quelle* um | stelle den Wohnzimmer Fernseher auf Netflix um |
+| (schalte\|wechsle\|stelle\|setze\|ändere) den Eingang (vom\|beim\|am) *Gerät* auf *Quelle* | wechsle den Eingang vom Receiver auf Bluetooth |
+| wechsle zu *Quelle* (auf dem\|beim) *Gerät* | wechsle zu PlayStation 5 auf dem Wohnzimmer Fernseher |
+| (wähle\|nimm\|nutze) *Quelle* (beim\|für) *Gerät* | wähle CD beim Receiver |
+| *Gerät* (Eingang\|Quelle) *Quelle* | Receiver Eingang Tuner |
+| schalte den *Gerätetyp* *Bereich* auf *Quelle* [um] | schalte den Fernseher im Schlafzimmer auf HDMI eins |
+| wechsle *Bereich* auf *Quelle* | wechsle im Wohnzimmer auf Apple TV |
+| schalte den Eingang *Bereich* auf *Quelle* | schalte den Eingang im Schlafzimmer auf Netflix |
+| wechsle zu *Quelle* | wechsle zu Bluetooth |
+| schalte den *Gerätetyp* auf *Quelle* | schalte den Fernseher auf Netflix |
+| [den] Eingang auf *Quelle* | Eingang auf Phono |
+
+*Gerätetyp*: Fernseher, Fernsehgerät, TV, Glotze, Mediaplayer, Player, Receiver, AV-Receiver,
+Verstärker, Lautsprecher, Box, Soundbar, Beamer, Projektor. Zahlwörter wie „HDMI eins“ werden
+erkannt, und Fehlermeldungen kommen auf Deutsch.
+
+„Stelle den Fernseher auf X“ **ohne** „um“ fehlt absichtlich: Home Assistant nutzt diesen Satz
+schon für die Lautstärke („stelle den Fernseher auf 50“). Mit „um“ am Ende oder mit
+„den Eingang“ funktioniert es.
+
+## Other languages
+
+English and German ship today. To add a language, add
 `custom_components/better_media_player_intents/sentences/<language>/select_source.yaml` with the
 same intent and slots; pull requests are welcome.
 

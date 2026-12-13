@@ -1,0 +1,58 @@
+# Installed by the Better Media Player Intents integration.
+# Edits to the copy in custom_sentences/ are overwritten on restart.
+#
+# "stelle/setze <Gerät> auf X" without "Eingang" or "Quelle" is left out on
+# purpose: Home Assistant uses it for the volume ("stelle den Fernseher auf 50").
+language: de
+intents:
+  BetterMediaPlayerSelectSource:
+    data:
+      # Ein Gerät mit Namen: "Schalte den Wohnzimmer Fernseher auf HDMI 2"
+      - sentences:
+          - "<bmpi_schalten> <name> auf <bmpi_quelle>[ um]"
+          - "<setzen> <name> auf <bmpi_quelle> um"
+          - "(<bmpi_schalten>|<setzen>|änder[e]) <bmpi_eingang> (<von_dem>|<bmpi_bei_dem>) <name> auf <bmpi_quelle>[ um]"
+          - "<bmpi_eingang> (<von_dem>|<bmpi_bei_dem>) <name> auf <bmpi_quelle>[ (umschalten|stellen|setzen|ändern)]"
+          - "(<bmpi_schalten>|geh[e]) (auf|zu) <bmpi_quelle> (<bmpi_bei_dem>|auf [dem ]) <name>"
+          - "(<bmpi_schalten>|geh[e]) (<bmpi_bei_dem>|auf [dem ]) <name> (auf|zu) <bmpi_quelle>"
+          - "(wähl[e]|nutz[e]|verwende|nimm) <bmpi_quelle> (<bmpi_bei_dem>|auf [dem ]|für) <name>"
+          - "<name> (Eingang|Quelle) <bmpi_quelle>"
+          - "<name> auf <bmpi_quelle> umschalten"
+        requires_context:
+          domain: media_player
+
+      # Ein Gerät in einem Bereich: "Schalte den Fernseher im Schlafzimmer auf Netflix"
+      - sentences:
+          - "<bmpi_schalten> [<artikel_bestimmt> ]<bmpi_geraet> <area> auf <bmpi_quelle>[ um]"
+          - "<setzen> [<artikel_bestimmt> ]<bmpi_geraet> <area> auf <bmpi_quelle> um"
+          - "(<bmpi_schalten>|<setzen>|änder[e]) <bmpi_eingang> <area> auf <bmpi_quelle>[ um]"
+          - "(<bmpi_schalten>|<setzen>|änder[e]) <bmpi_eingang> [<von_dem> ]<bmpi_geraet> <area> auf <bmpi_quelle>[ um]"
+          - "<bmpi_schalten> <area> (auf|zu) <bmpi_quelle>[ um]"
+          - "<bmpi_schalten> (auf|zu) <bmpi_quelle> <area>"
+
+      # Kein Gerät genannt: Bereich des Satelliten, dann das eingeschaltete Gerät.
+      - sentences:
+          - "(<bmpi_schalten>|<setzen>|änder[e]) <bmpi_eingang> auf <bmpi_quelle>[ um]"
+          - "(<bmpi_schalten>|<setzen>|änder[e]) <bmpi_eingang> <von_dem> <bmpi_geraet> auf <bmpi_quelle>[ um]"
+          - "<bmpi_schalten> [<artikel_bestimmt> ]<bmpi_geraet> auf <bmpi_quelle>[ um]"
+          - "<setzen> [<artikel_bestimmt> ]<bmpi_geraet> auf <bmpi_quelle> um"
+          - "(wechsle|wechsel|geh[e]) (auf|zu) <bmpi_quelle>"
+          - "<bmpi_schalten> (auf|zu) [<bmpi_eingang> ]<bmpi_quelle>[ um]"
+          - "<bmpi_eingang> auf <bmpi_quelle>[ (umschalten|stellen|setzen|ändern)]"
+          - "(wähl[e]|nutz[e]|verwende|nimm) <bmpi_quelle> als (Eingang|Quelle)"
+
+lists:
+  source:
+    wildcard: true
+
+expansion_rules:
+  bmpi_schalten: "(schalt[e]|wechsle|wechsel)"
+  bmpi_quelle: "[(den|die|das) ]{source}"
+  bmpi_eingang: "([den ]Eingang|[die ]Quelle|[die ]Eingangsquelle|[den ]Input|[die ]Signalquelle)"
+  bmpi_bei_dem: "(beim|bei [dem ]|am|an [dem ]|für [den ])"
+  bmpi_geraet: "(Fernseher|Fernsehgerät|TV|Glotze|Mediaplayer|Media Player|Player|Receiver|AV-Receiver|AV Receiver|Verstärker|Lautsprecher|Box|Soundbar|Beamer|Projektor)"
+
+responses:
+  intents:
+    BetterMediaPlayerSelectSource:
+      default: "Auf {{ slots.source }} umgeschaltet"
