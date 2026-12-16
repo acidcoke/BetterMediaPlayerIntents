@@ -145,3 +145,25 @@ async def test_stops_after_unload(hass: HomeAssistant, setup) -> None:
     await hass.async_block_till_done()
 
     assert not calls
+
+
+async def test_trigger_is_described_for_the_ui(hass: HomeAssistant, setup) -> None:
+    """The automation editor gets a description, so it offers the trigger."""
+    from homeassistant.helpers.trigger import async_get_all_descriptions
+
+    descriptions = await async_get_all_descriptions(hass)
+
+    assert descriptions[DOMAIN] is not None
+    assert "intent_type" in descriptions[DOMAIN]["fields"]
+
+
+async def test_options_as_saved_by_the_ui(hass: HomeAssistant, setup) -> None:
+    """The editor stores the fields under options; they are honored."""
+    async_mock_service(hass, "media_player", "volume_set")
+    calls = await _automation(hass, options={"intent_type": ["HassSetVolume"]})
+
+    await _say(hass, "switch the living room tv to hdmi 2")
+    await _say(hass, "set the receiver to 30")
+    await hass.async_block_till_done()
+
+    assert [t["intent_type"] for t in _triggers(calls)] == ["HassSetVolume"]

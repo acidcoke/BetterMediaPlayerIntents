@@ -9,5 +9,17 @@
     "abort": {
       "single_instance_allowed": "Already configured."
     }
+  },
+  "triggers": {
+    "_": {
+      "name": "Assist intent handled",
+      "description": "Triggers when Assist has handled an intent, spoken or called by a conversation agent.",
+      "fields": {
+        "intent_type": {
+          "name": "Intent",
+          "description": "Only trigger for these intents. Leave empty to trigger for every intent."
+        }
+      }
+    }
   }
 }

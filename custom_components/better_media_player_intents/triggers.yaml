@@ -1,0 +1,26 @@
+# Describes the trigger for the automation editor.
+# "_" is the trigger of the integration itself: trigger: better_media_player_intents
+
+_:
+  fields:
+    intent_type:
+      required: false
+      example: "HassSetVolume"
+      selector:
+        select:
+          multiple: true
+          custom_value: true
+          options:
+            - BetterMediaPlayerSelectSource
+            - HassTurnOn
+            - HassTurnOff
+            - HassToggle
+            - HassSetVolume
+            - HassSetVolumeRelative
+            - HassMediaPause
+            - HassMediaUnpause
+            - HassMediaNext
+            - HassMediaPrevious
+            - HassMediaSearchAndPlay
+            - HassLightSet
+            - HassGetState

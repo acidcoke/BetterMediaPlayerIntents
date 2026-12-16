@@ -1,0 +1,25 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Better Media Player Intents",
+        "description": "Fügt Assist-Intents für Mediaplayer hinzu, z. B. zum Wählen der Eingangsquelle. Die Sprachbefehle werden nach custom_sentences/ installiert und der Konversationsagent neu geladen."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Bereits eingerichtet."
+    }
+  },
+  "triggers": {
+    "_": {
+      "name": "Assist-Intent ausgeführt",
+      "description": "Wird ausgelöst, wenn Assist einen Intent ausgeführt hat – gesprochen oder von einem Konversationsagenten aufgerufen.",
+      "fields": {
+        "intent_type": {
+          "name": "Intent",
+          "description": "Nur für diese Intents auslösen. Leer lassen, um bei jedem Intent auszulösen."
+        }
+      }
+    }
+  }
+}

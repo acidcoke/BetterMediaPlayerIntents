@@ -36,6 +36,9 @@ Every intent Assist handles can start an automation: this integration's own, Hom
 built-in ones (`HassTurnOn`, `HassSetVolume`, …) and those of other integrations, whether they
 came from a spoken sentence, an LLM conversation agent or a script.
 
+In the automation editor, choose **Add trigger** and search for **Assist intent handled**
+(listed under Better Media Player Intents). In YAML:
+
 ```yaml
 triggers:
   - trigger: better_media_player_intents
