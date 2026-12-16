@@ -9,3 +9,6 @@ ATTR_SOURCE = "source"
 # File name used when installing the bundled sentences into
 # <config>/custom_sentences/<language>/.
 SENTENCES_FILE_NAME = f"{DOMAIN}.yaml"
+
+# Automation trigger option: only fire for these intents.
+CONF_INTENT_TYPE = "intent_type"

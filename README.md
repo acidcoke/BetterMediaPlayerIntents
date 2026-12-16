@@ -30,6 +30,46 @@ Calls `media_player.select_source` on media players that support selecting a sou
 
 Only media players exposed to Assist are matched.
 
+### Automation trigger: an intent was handled
+
+Every intent Assist handles can start an automation: this integration's own, Home Assistant's
+built-in ones (`HassTurnOn`, `HassSetVolume`, …) and those of other integrations, whether they
+came from a spoken sentence, an LLM conversation agent or a script.
+
+```yaml
+triggers:
+  - trigger: better_media_player_intents
+    intent_type: HassSetVolume   # optional: one or a list; leave out for every intent
+actions:
+  - action: notify.notify
+    data:
+      message: "{{ trigger.intent_type }} on {{ trigger.entity_ids | join(', ') }}"
+```
+
+**Only the final intent counts.** When an intent hands the request on to another intent, only the
+last one fires the trigger. "Set the receiver to 30" is recognized as
+`BetterMediaPlayerSelectSource`, which passes the volume to `HassSetVolume`: the trigger fires once,
+for `HassSetVolume`.
+
+The trigger fires when the intent returns an answer, including an error answer ("More than one
+media player has that source"); check `trigger.response_type` to tell them apart. It does not fire
+when Assist finds no matching device at all.
+
+| Variable | Contents |
+| --- | --- |
+| `trigger.intent_type` | The intent, e.g. `BetterMediaPlayerSelectSource` |
+| `trigger.slots` | Slot values as given to the intent, e.g. `{"name": "Receiver", "source": "cd"}` |
+| `trigger.sentence` | What was said, or `None` if the intent was called directly |
+| `trigger.language` | Language of the request |
+| `trigger.response_type` | `action_done`, `query_answer` or `error` |
+| `trigger.error_code` | The error code if `response_type` is `error` |
+| `trigger.entity_ids` | Entities the intent acted on |
+| `trigger.device_id`, `trigger.satellite_id` | The voice satellite that heard it, if any |
+| `trigger.assistant`, `trigger.conversation_agent_id`, `trigger.intent_platform` | Where the request came from |
+| `trigger.response` | The full intent response |
+
+The trigger works while the integration is set up.
+
 ## Installation
 
 ### HACS
